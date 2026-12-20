@@ -1,5 +1,5 @@
 {
-  "description": "Karthi's Facilitator-style meeting agent: live notes, agenda timers, decisions, tasks, @Facilitator Q&A for Microsoft Teams",
+  "description": "Karthi's 100% free Facilitator-style meeting agent: browser speech capture, transcript import, live notes, agenda timers, @Facilitator Q&A for Microsoft Teams",
   "engines": {
     "node": ">=18"
   },
@@ -11,5 +11,5 @@
     "test": "node --test"
   },
   "type": "commonjs",
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

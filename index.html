@@ -188,14 +188,38 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:20px 0 4px;l
     </section>
 
     <section class="card">
-      <h2>Send bot to Teams</h2>
-      <label>Teams meeting link</label>
-      <input id="botUrl" placeholder="https://teams.microsoft.com/l/meetup-join/...">
-      <label>Bot display name</label>
-      <input id="botName" value="Karthi's Notetaker">
-      <button style="margin-top:12px" onclick="sendBot()">Send notetaker</button>
-      <pre class="out" id="botOut" style="margin-top:12px">Demo mode simulates the bot until a Recall.ai API key is added.</pre>
-      <p class="small warn">Only record meetings where recording is allowed and everyone can see the bot. Company meetings need IT/manager approval first.</p>
+      <h2>Listen free <span class="h-sub">no bot · no paid service · $0</span></h2>
+      <p class="small">Open your Teams meeting in Chrome/Edge, then share that tab <b>with audio</b> — your browser transcribes it live into the notes. Or listen through your microphone. Best on Chrome/Edge desktop.</p>
+      <label>Speaker label for captured lines</label>
+      <div class="row">
+        <input id="listenSpeaker" value="Meeting" aria-label="Speaker label">
+        <select id="listenLang" class="narrow" style="width:130px" aria-label="Speech language">
+          <option value="en-US">English (US)</option>
+          <option value="en-IN">English (India)</option>
+          <option value="en-GB">English (UK)</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="listenTabBtn" class="good" onclick="startListening('tab')">🎧 Listen to Teams tab</button>
+        <button id="listenMicBtn" onclick="startListening('mic')">🎙 Microphone</button>
+        <button id="listenStopBtn" class="ghost narrow" onclick="stopListening()" disabled>⏹ Stop</button>
+      </div>
+      <pre class="out" id="listenStatus" style="margin-top:12px">Not listening. Tip: when sharing, pick the Teams tab/window and tick “Share tab audio”.</pre>
+      <p class="small warn">Only listen/record where it is allowed and participants know. Company meetings need IT/manager approval first — browser speech recognition may send audio to the browser vendor's speech service.</p>
+    </section>
+
+    <section class="card">
+      <h2>Import transcript free</h2>
+      <p class="small">Already have a transcript? In Teams: meeting chat → Recap → Transcript → Download (.vtt). Paste it or upload the file — notes, agenda chat and recap fill in instantly.</p>
+      <textarea id="importText" rows="5" placeholder="Paste transcript here… e.g.&#10;Karthi: We decided to ship Monday.&#10;Priya: I will update the checklist by Friday."></textarea>
+      <div class="row" style="margin-top:10px">
+        <button onclick="importFromPaste()">Import pasted transcript</button>
+        <label class="ghost" style="display:inline-flex;align-items:center;padding:8px 14px;border:1px solid var(--line);border-radius:4px;cursor:pointer">
+          ⬆ Upload .vtt / .txt
+          <input id="importFile" type="file" accept=".vtt,.txt,text/vtt,text/plain" style="display:none" onchange="importFromFile(this)">
+        </label>
+      </div>
+      <p class="small" id="importStatus"></p>
     </section>
   </div>
 
@@ -218,7 +242,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:20px 0 4px;l
       <div id="transcript"><div class="empty" id="txEmpty">
         <div class="e-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a6a7f5" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
         <div class="e-title">No transcript yet</div>
-        <div class="small">Run the simulation or add a line manually —<br>notes, decisions and tasks update live.</div>
+        <div class="small">Listen free, import a transcript, run the simulation,<br>or add a line — notes update live.</div>
         <div class="skel" style="width:62%"></div><div class="skel" style="width:44%"></div>
       </div></div>
       <div class="row" style="margin-top:12px">
@@ -262,7 +286,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:20px 0 4px;l
   </div>
 </div>
 
-<footer>Original build by Karthi — feature-equivalent to a meeting facilitator, not a Microsoft product and not affiliated with Microsoft. Demo mode: simulated bot &amp; transcript until live keys are connected.</footer>
+<footer>Original build by Karthi — feature-equivalent to a meeting facilitator, not a Microsoft product and not affiliated with Microsoft. 100% free: browser speech capture + Teams transcript import. No paid services, no API keys.</footer>
 </main>
 <script>
 'use strict';
@@ -492,14 +516,151 @@ $('chatInput').addEventListener('keydown',e=>{ if(e.key==='Enter') sendChat(); }
 $('lineText').addEventListener('keydown',e=>{ if(e.key==='Enter') addLineFromForm(); });
 $('newTopic').addEventListener('keydown',e=>{ if(e.key==='Enter') addTopicFromForm(); });
 
-/* ---------------- Send bot ---------------- */
-async function sendBot(){
-  $('botOut').textContent='Sending bot…';
+/* ---------------- Listen free (browser speech, $0) ----------------
+   No bot joins the meeting and nothing is paid: Chrome/Edge Web Speech API
+   transcribes either the shared Teams tab audio or the microphone.
+   Note: some browsers transcribe the microphone input even during tab
+   share — if lines don't appear, use speakers (not headphones) or the
+   microphone option, or import the Teams transcript instead. */
+const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null, captureStream = null, listening = false, listenMode = null;
+
+function listenStatus(msg){ $('listenStatus').textContent = msg; }
+function setListenButtons(){
+  $('listenTabBtn').disabled = listening;
+  $('listenMicBtn').disabled = listening;
+  $('listenStopBtn').disabled = !listening;
+}
+async function startListening(mode){
+  if (listening) return;
+  if (!SpeechRecognitionCtor){
+    listenStatus('⚠️ Live speech recognition is not available in this browser (Safari/iOS do not support it). Use Chrome or Edge on desktop — or import the Teams transcript below, that works everywhere.');
+    return;
+  }
   try{
-    const r=await fetch('/api/bots',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({meetingUrl:$('botUrl').value.trim(),botName:$('botName').value.trim()})});
-    $('botOut').textContent=JSON.stringify(await r.json(),null,2);
-  }catch(e){ $('botOut').textContent='Could not reach /api/bots — open this page from the local server or Vercel deployment.'; }
+    if (mode === 'tab'){
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('Tab sharing is not supported in this browser.');
+      listenStatus('Pick your Teams tab/window and tick “Share tab audio”…');
+      captureStream = await navigator.mediaDevices.getDisplayMedia({ video:true, audio:true });
+      if (!captureStream.getAudioTracks().length){
+        captureStream.getTracks().forEach(t=>t.stop()); captureStream = null;
+        listenStatus('⚠️ No audio was shared. Try again and tick “Share tab audio” (Chrome: share a tab, not just a window).');
+        return;
+      }
+      captureStream.getAudioTracks()[0].addEventListener('ended', ()=>{ if (listening) stopListening(); });
+    } else {
+      if ($('listenSpeaker').value.trim() === 'Meeting') $('listenSpeaker').value = 'Karthi';
+      captureStream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    }
+  }catch(e){
+    listenStatus('⚠️ Could not start capture: ' + (e.message || e) + ' — check browser permissions, or import the transcript below.');
+    return;
+  }
+  listenMode = mode; listening = true; setListenButtons();
+  if (!running) toggleTimer();
+  startRecognition();
+  sysMsg('🎧 Listening free via ' + (mode==='tab' ? 'shared Teams tab audio' : 'microphone') + ' — lines will appear in the transcript as people speak.');
+}
+function startRecognition(){
+  recognition = new SpeechRecognitionCtor();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = $('listenLang').value;
+  recognition.onresult = (ev)=>{
+    let interim = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++){
+      const r = ev.results[i];
+      if (r.isFinal){
+        const text = r[0].transcript.trim();
+        if (text) addLine($('listenSpeaker').value.trim() || 'Meeting', text);
+      } else interim += r[0].transcript;
+    }
+    listenStatus('🔴 Listening (' + listenMode + ')…' + (interim ? '\n… ' + interim : ''));
+  };
+  recognition.onerror = (ev)=>{
+    if (ev.error === 'no-speech' || ev.error === 'aborted') return;
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){
+      listenStatus('⚠️ Microphone/speech permission denied. Allow it in the browser address bar, or import the transcript below.');
+      stopListening();
+    } else if (ev.error === 'network'){
+      listenStatus('⚠️ Speech service network error — Chrome/Edge need internet for recognition. Retrying…');
+    }
+  };
+  recognition.onend = ()=>{ if (listening) { try{ recognition.start(); }catch(e){} } }; // Chrome stops periodically; restart
+  // Newer Chrome can transcribe a specific audio track (the shared tab).
+  const track = captureStream && captureStream.getAudioTracks()[0];
+  try{ if (track) recognition.start(track); else recognition.start(); }
+  catch(e){ try{ recognition.start(); }catch(e2){ listenStatus('⚠️ Could not start speech recognition: ' + e2.message); stopListening(); } }
+  listenStatus('🔴 Listening (' + listenMode + ')… speak in the meeting and watch the transcript.');
+}
+function stopListening(){
+  listening = false; listenMode = null;
+  if (recognition){ recognition.onend = null; try{ recognition.stop(); }catch(e){} recognition = null; }
+  if (captureStream){ captureStream.getTracks().forEach(t=>t.stop()); captureStream = null; }
+  setListenButtons();
+  listenStatus('Stopped. Notes and recap keep everything captured so far.');
+  sysMsg('⏹ Listening stopped.');
+}
+if (!SpeechRecognitionCtor){
+  listenStatus('ℹ️ Live listening needs Chrome or Edge on desktop (Safari/iOS cannot do browser speech recognition). Transcript import below works in every browser.');
+}
+
+/* ---------------- Import transcript free (.vtt / plain text) ----------------
+   Inline copy of src/transcript-import.js — keep in sync. */
+function parseImport(input, filename){
+  const clean = (s)=>String(s||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
+  const out = [];
+  const push = (speaker, text)=>{
+    text = clean(text); if (!text) return;
+    speaker = clean(speaker) || 'Unknown';
+    const prev = out[out.length-1];
+    if (prev && prev.speaker === speaker) prev.text = (prev.text + ' ' + text).trim();
+    else out.push({ speaker, text });
+  };
+  const isVtt = (filename && /\.vtt$/i.test(filename)) || /^\s*WEBVTT\b/.test(String(input).slice(0,500)) || /\d{1,2}:\d{2}:\d{2}[.,]\d{3}\s*-->/.test(input);
+  if (isVtt){
+    for (const block of String(input).replace(/\r\n?/g,'\n').split(/\n{2,}/)){
+      const bl = block.split('\n').map(l=>l.trim()).filter(Boolean);
+      const cue = bl.findIndex(l=>l.includes('-->'));
+      if (cue === -1) continue;
+      const payload = bl.slice(cue+1).join(' ');
+      const voice = payload.match(/<v(?:\.[^>\s]+)*\s+([^>]+)>([\s\S]*?)(?:<\/v>|$)/i);
+      if (voice){ push(voice[1], voice[2]); continue; }
+      const named = clean(payload).match(/^([^:]{1,60}):\s*(.+)$/);
+      if (named) push(named[1], named[2]); else push('Unknown', payload);
+    }
+    return out;
+  }
+  let pending = null;
+  for (const raw of String(input).replace(/\r\n?/g,'\n').split('\n')){
+    const line = raw.trim(); if (!line) continue;
+    let m = line.match(/^\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s+([^:]{1,60}):\s*(.+)$/);
+    if (m){ push(m[1], m[2]); pending = null; continue; }
+    m = line.match(/^(.{1,60}?)\s+\d{1,2}:\d{2}(?::\d{2})?$/);
+    if (m && !m[1].includes(':')){ pending = m[1].trim(); continue; }
+    m = line.match(/^([^:]{1,60}):\s*(.+)$/);
+    if (m && !/^\d+$/.test(m[1].trim())){ push(m[1], m[2]); pending = null; continue; }
+    if (pending){ push(pending, line); continue; }
+    push(out.length ? out[out.length-1].speaker : 'Unknown', line);
+  }
+  return out;
+}
+function applyImport(text, filename){
+  const utterances = parseImport(text, filename);
+  if (!utterances.length){
+    $('importStatus').textContent = '⚠️ No transcript lines found. Paste “Name: text” lines or a Teams .vtt download.';
+    return;
+  }
+  utterances.forEach(u=>addLine(u.speaker, u.text));
+  $('importStatus').textContent = '✅ Imported ' + utterances.length + ' lines from ' +
+    [...new Set(utterances.map(u=>u.speaker))].length + ' speaker(s). Notes updated — ask @Facilitator anything.';
+  sysMsg('📥 Transcript imported (' + utterances.length + ' lines).');
+}
+function importFromPaste(){ applyImport($('importText').value, ''); }
+function importFromFile(input){
+  const file = input.files && input.files[0]; if (!file) return;
+  file.text().then(t=>applyImport(t, file.name)).catch(()=>{ $('importStatus').textContent = '⚠️ Could not read that file.'; });
+  input.value = '';
 }
 
 /* ---------------- End-of-meeting recap ---------------- */
@@ -514,10 +675,11 @@ function buildRecap(){
     '## Action items',sec('actions',n.actions.map(a=>'- [ ] **'+a.owner+'** — '+a.text+(a.due?' (due: '+a.due+')':'')).join('\n')||'- None recorded'),'',
     '## Open questions',sec('questions',n.questions.map(q=>'- '+q.text+' ('+q.speaker+')').join('\n')||'- None'),'',
     '## Transcript',...(lines.length?lines.map(l=>'- ['+fmt(l.at)+'] **'+l.speaker+':** '+l.text):['- (empty)']),'',
-    '_Generated by Karthi\'s Meeting Facilitator Agent (demo mode)._'];
+    '_Generated by Karthi\'s Meeting Facilitator Agent (100% free)._'];
   return L.join('\n');
 }
 function endMeeting(){
+  if(listening) stopListening();
   if(running) toggleTimer();
   if(simTimer) toggleSim();
   recapMd=buildRecap();
@@ -535,10 +697,10 @@ async function copyRecap(){ try{ await navigator.clipboard.writeText(recapMd||bu
 
 /* ---------------- Init ---------------- */
 renderTopics(); refreshNotes();
-facMsg('Hi Karthi 👋 I\'m your meeting facilitator. Start the meeting timer, run the simulation, or @mention me: “@Facilitator what did we decide?”');
+facMsg('Hi Karthi 👋 I\'m your meeting facilitator — 100% free, no bot, no paid service. Tap “Listen to Teams tab”, import a transcript, run the simulation, or @mention me: “@Facilitator what did we decide?”');
 fetch('/api/health').then(r=>r.json()).then(d=>{
-  $('mode').innerHTML='<span class="dot"></span>'+(d.mode==='live'?'LIVE bot mode':'DEMO mode');
-  if(d.mode==='live') $('mode').classList.add('live');
-}).catch(()=>{ $('mode').innerHTML='<span class="dot"></span>DEMO mode (static)'; });
+  $('mode').innerHTML='<span class="dot"></span>FREE mode · $0';
+  $('mode').classList.add('live');
+}).catch(()=>{ $('mode').innerHTML='<span class="dot"></span>FREE mode · $0'; });
 </script>
 </body></html>

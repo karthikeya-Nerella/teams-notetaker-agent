@@ -20,7 +20,7 @@ test('extracts decisions, actions with owner/due, and questions', () => {
   assert.match(n.markdown, /## Action items/);
 });
 
-test('parses Recall.ai utterance arrays', () => {
+test('parses utterance arrays', () => {
   const u = parseTranscript([{ participant: { name: 'Karthi' }, words: [{ text: 'Hello' }, { text: 'team' }] }]);
   assert.deepStrictEqual(u, [{ speaker: 'Karthi', text: 'Hello team' }]);
 });

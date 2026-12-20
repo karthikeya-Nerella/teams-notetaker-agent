@@ -29,17 +29,23 @@ Healthcare tenants almost always require this path:
 3. Admin sets an app permission/setup policy so it appears for your team
 
 Be upfront in the request: it is a personal Facilitator-style agent, the UI
-runs on Vercel, and no meeting audio is recorded until a transcription
-provider is approved and connected. That honesty is what gets it approved.
+runs on Vercel's free tier, it costs $0, no bot joins meetings and no paid
+transcription service is used — capture is browser speech recognition or an
+imported Teams transcript. That honesty is what gets it approved.
 
 ## What installing does / doesn't do yet
 
 - ✅ Facilitator room inside Teams: live notes, agenda timers, @Facilitator
-  chat, recap (transcript simulated/typed today)
-- ⏳ Real live transcript: connect Recall.ai (bot joins + streams) or a
-  Teams bot with resource-specific consent (needs Entra app + admin consent)
-- ⏳ @mention in the actual Teams meeting chat: needs the Azure Bot
-  registration; today's @Facilitator chat lives in the side panel
+  chat, recap — 100% free, no paid services or API keys
+- ✅ Live capture free: share the Teams tab with audio (Chrome/Edge) or use
+  the microphone; or import the Teams transcript (.vtt) for real speaker
+  names. Note: inside the Teams desktop app there is no tab to share, so
+  live listening works best with the meeting open in a browser tab next to
+  the side panel, and browser speech recognition may send audio to the
+  browser vendor's speech service
+- ⏳ @mention in the actual Teams meeting chat: needs an Azure Bot
+  registration + admin consent; today's @Facilitator chat lives in the
+  side panel
 
 ## Rebuild the package
 

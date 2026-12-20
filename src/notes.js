@@ -7,7 +7,7 @@
 
 function parseTranscript(input) {
   if (Array.isArray(input)) {
-    // Recall.ai transcript format: [{ participant: { name }, words: [{ text }] }]
+    // Utterance array format: [{ speaker, text }] or [{ participant: { name }, words: [{ text }] }]
     return input.map((u) => {
       const speaker = (u.participant && u.participant.name) || u.speaker || 'Unknown';
       const text = u.text || (u.words || []).map((w) => w.text).join(' ');

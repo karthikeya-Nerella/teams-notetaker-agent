@@ -4,10 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const { generateNotes } = require('./notes');
 const { answerQuestion } = require('./ask');
-const recall = require('./recall');
+const { parseTranscriptImport } = require('./transcript-import');
 
+// 100% free: browser speech capture + transcript import. No paid services,
+// no API keys, no bot joining the meeting.
 const PORT = process.env.PORT || 3000;
-const events = []; // webhook events, newest first (prototype in-memory store)
 
 function sendJson(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json' });
@@ -32,37 +33,28 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       return res.end(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html')));
     }
-    if (req.method === 'GET' && url.pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, mode: recall.isLive() ? 'live' : 'demo', region: recall.REGION });
+    if (req.method === 'GET' && url.pathname === '/config.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      return res.end(fs.readFileSync(path.join(__dirname, '..', 'public', 'config.html')));
     }
-    if (req.method === 'POST' && url.pathname === '/api/bots') {
-      const { meetingUrl, botName, joinAt } = await readBody(req);
-      if (!meetingUrl || !/^https:\/\//.test(meetingUrl)) {
-        return sendJson(res, 400, { error: 'Paste a valid https meeting link.' });
-      }
-      const isTeams = /teams\.(microsoft|live)\.com/.test(meetingUrl);
-      const bot = await recall.createBot({ meetingUrl, botName, joinAt });
-      return sendJson(res, 201, { ...bot, platform: isTeams ? 'Microsoft Teams' : 'other (Zoom/Meet also supported)' });
+    if (req.method === 'GET' && url.pathname === '/api/health') {
+      return sendJson(res, 200, { ok: true, mode: 'free' });
     }
     if (req.method === 'POST' && url.pathname === '/api/notes') {
       const { transcript, title } = await readBody(req);
       if (!transcript) return sendJson(res, 400, { error: 'transcript is required' });
       return sendJson(res, 200, generateNotes(transcript, title || 'Meeting notes'));
     }
+    if (req.method === 'POST' && url.pathname === '/api/import') {
+      const { transcript, filename, title } = await readBody(req);
+      if (!transcript) return sendJson(res, 400, { error: 'transcript is required' });
+      const utterances = parseTranscriptImport(transcript, filename);
+      return sendJson(res, 200, { utterances, notes: generateNotes(utterances, title || 'Meeting notes') });
+    }
     if (req.method === 'POST' && url.pathname === '/api/ask') {
       const { question, transcript } = await readBody(req);
       if (!question) return sendJson(res, 400, { error: 'question is required' });
       return sendJson(res, 200, answerQuestion(question, transcript || ''));
-    }
-    if (req.method === 'POST' && url.pathname === '/api/webhooks/recall') {
-      const event = await readBody(req);
-      events.unshift({ receivedAt: new Date().toISOString(), event });
-      // TODO production: verify Svix signature, on transcript.done fetch the
-      // transcript, run generateNotes(), and deliver by email/Teams/Notion.
-      return sendJson(res, 200, { received: true });
-    }
-    if (req.method === 'GET' && url.pathname === '/api/events') {
-      return sendJson(res, 200, events.slice(0, 20));
     }
     return sendJson(res, 404, { error: 'not found' });
   } catch (err) {
@@ -72,7 +64,7 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, () => {
-    console.log(`Teams Notetaker Agent: http://localhost:${PORT} (${recall.isLive() ? 'LIVE' : 'DEMO'} mode)`);
+    console.log(`Meeting Facilitator Agent (100% free): http://localhost:${PORT}`);
   });
 }
 module.exports = server;
