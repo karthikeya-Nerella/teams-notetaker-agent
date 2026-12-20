@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karthi's Teams Notetaker Agent</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0b1020;color:#e8ecf8;margin:0;padding:24px}
+main{max-width:860px;margin:auto}h1{font-size:28px}.card{background:#151c33;border:1px solid #26325c;border-radius:16px;padding:20px;margin:16px 0}
+label{display:block;margin:12px 0 6px;color:#aebadd}input,textarea{width:100%;box-sizing:border-box;background:#0b1020;color:#fff;border:1px solid #33427a;border-radius:10px;padding:12px}
+button{background:#5b5bd6;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;margin-top:14px}
+pre{white-space:pre-wrap;background:#0b1020;border:1px solid #26325c;border-radius:12px;padding:16px;overflow:auto}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#26325c}.warn{color:#ffd479}
+</style></head><body><main>
+<h1>🤖 Karthi's Teams Notetaker Agent</h1>
+<p>Send a visible notetaker bot into a Microsoft Teams meeting. It records, transcribes with speaker names, and returns summary, decisions, and action items. <span class="badge" id="mode">checking mode…</span></p>
+<div class="card"><h2>1. Send the bot to a meeting</h2>
+<label>Teams meeting link</label><input id="url" placeholder="https://teams.microsoft.com/l/meetup-join/...">
+<label>Bot display name</label><input id="name" value="Karthi's Notetaker">
+<button onclick="sendBot()">Send notetaker</button><pre id="botOut">Demo mode simulates the bot until a Recall.ai API key is added.</pre>
+<p class="warn">Use only in meetings where recording is allowed and participants know the bot is there. Company meetings need IT/manager approval first.</p></div>
+<div class="card"><h2>2. Try the notes engine</h2>
+<label>Transcript (one speaker per line)</label>
+<textarea id="tx" rows="8">Karthi: Thanks everyone, today we need to finalize the release plan for the patient portal update.
+Priya: We decided to go with the phased rollout starting next Monday.
+Karthi: I will update the deployment checklist by Friday.
+Marcus: Please review the API changes before Thursday.
+Priya: What about the load testing results from last week?</textarea>
+<button onclick="makeNotes()">Generate notes</button><pre id="notesOut"></pre></div>
+<script>
+fetch('/api/health').then(r=>r.json()).then(d=>mode.textContent=d.mode==='live'?'LIVE bot mode':'DEMO mode');
+async function post(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
+async function sendBot(){botOut.textContent=JSON.stringify(await post('/api/bots',{meetingUrl:url.value,botName:name.value}),null,2)}
+async function makeNotes(){const d=await post('/api/notes',{transcript:tx.value,title:'Meeting notes'});notesOut.textContent=d.markdown||JSON.stringify(d,null,2)}
+</script></main></body></html>
