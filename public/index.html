@@ -1,32 +1,411 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Karthi's Teams Notetaker Agent</title>
+<title>Meeting Facilitator Agent — live notes, agenda &amp; timers</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#0b1020;color:#e8ecf8;margin:0;padding:24px}
-main{max-width:860px;margin:auto}h1{font-size:28px}.card{background:#151c33;border:1px solid #26325c;border-radius:16px;padding:20px;margin:16px 0}
-label{display:block;margin:12px 0 6px;color:#aebadd}input,textarea{width:100%;box-sizing:border-box;background:#0b1020;color:#fff;border:1px solid #33427a;border-radius:10px;padding:12px}
-button{background:#5b5bd6;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;margin-top:14px}
-pre{white-space:pre-wrap;background:#0b1020;border:1px solid #26325c;border-radius:12px;padding:16px;overflow:auto}
-.badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#26325c}.warn{color:#ffd479}
+:root{--bg:#0a0e1a;--panel:#131a2e;--panel2:#0e1425;--line:#26325c;--text:#e9edfb;--muted:#9aa7cc;--accent:#6d6df2;--accent2:#38bdf8;--good:#34d399;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(1100px 500px at 80% -10%,#1d2a5e 0,var(--bg) 55%);color:var(--text);margin:0;padding:18px}
+main{max-width:1440px;margin:auto}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:26px;margin:0}h1 .grad{background:linear-gradient(90deg,var(--accent2),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin:4px 0 0;font-size:14px}
+.badge{display:inline-block;padding:4px 11px;border-radius:999px;background:#1c2750;border:1px solid var(--line);font-size:12.5px}
+.badge.live{border-color:var(--good);color:var(--good)}
+.grid{display:grid;grid-template-columns:320px 1fr 360px;gap:14px;align-items:start}
+@media(max-width:1080px){.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){.grid{grid-template-columns:1fr}body{padding:12px}}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{font-size:16px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+label{display:block;margin:10px 0 5px;color:var(--muted);font-size:13px}
+input,textarea,select{width:100%;background:#0a0f20;color:#fff;border:1px solid #33427a;border-radius:10px;padding:10px;font:inherit;font-size:14px}
+button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:14px}
+button.ghost{background:#1c2750;border:1px solid var(--line)}button.good{background:#0f766e}button.warnb{background:#92400e}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px}.row>*{flex:1}.row .narrow{flex:0 0 auto}
+.small{font-size:12.5px;color:var(--muted)}.warn{color:var(--warn)}
+.topic{display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#0d1330}
+.topic.current{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+.topic.done{opacity:.55}.topic.done .t-title{text-decoration:line-through}
+.t-title{flex:1;font-size:14px}.t-time{font-variant-numeric:tabular-nums;font-weight:700}
+.t-time.low{color:var(--warn)}.t-time.over{color:var(--bad)}
+.bar{height:8px;background:#0a0f20;border-radius:99px;overflow:hidden;margin:8px 0}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .5s}
+.clock{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center;margin:4px 0}
+.nudge{display:none;background:#3a2b07;border:1px solid var(--warn);color:#fde68a;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.nudge.show{display:block}
+.notes-sec{margin-bottom:12px}.notes-sec h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent2);margin:0 0 6px}
+.notes-body{background:#0a0f20;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.notes-body:focus{outline:2px solid var(--accent)}
+.edited-tag{font-size:11px;color:var(--warn);display:none}
+#transcript{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.line{font-size:14px;line-height:1.45}.line b{color:var(--accent2)}
+.line .ts{color:var(--muted);font-size:11.5px;margin-right:6px;font-variant-numeric:tabular-nums}
+#chat{max-height:430px;overflow:auto;display:flex;flex-direction:column;gap:9px;margin-bottom:10px}
+.msg{max-width:92%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.fac{align-self:flex-start;background:#1c2750;border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:12.5px;text-align:center;padding:2px}
+.msg .who{display:block;font-size:11px;opacity:.75;margin-bottom:3px;font-weight:700}
+.cites{font-size:12px;color:var(--muted);margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{background:#1c2750;border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer;color:var(--text)}
+pre.out{white-space:pre-wrap;background:#0a0f20;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;max-height:420px;font-size:13.5px}
+footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
 </style></head><body><main>
-<h1>🤖 Karthi's Teams Notetaker Agent</h1>
-<p>Send a visible notetaker bot into a Microsoft Teams meeting. It records, transcribes with speaker names, and returns summary, decisions, and action items. <span class="badge" id="mode">checking mode…</span></p>
-<div class="card"><h2>1. Send the bot to a meeting</h2>
-<label>Teams meeting link</label><input id="url" placeholder="https://teams.microsoft.com/l/meetup-join/...">
-<label>Bot display name</label><input id="name" value="Karthi's Notetaker">
-<button onclick="sendBot()">Send notetaker</button><pre id="botOut">Demo mode simulates the bot until a Recall.ai API key is added.</pre>
-<p class="warn">Use only in meetings where recording is allowed and participants know the bot is there. Company meetings need IT/manager approval first.</p></div>
-<div class="card"><h2>2. Try the notes engine</h2>
-<label>Transcript (one speaker per line)</label>
-<textarea id="tx" rows="8">Karthi: Thanks everyone, today we need to finalize the release plan for the patient portal update.
-Priya: We decided to go with the phased rollout starting next Monday.
-Karthi: I will update the deployment checklist by Friday.
-Marcus: Please review the API changes before Thursday.
-Priya: What about the load testing results from last week?</textarea>
-<button onclick="makeNotes()">Generate notes</button><pre id="notesOut"></pre></div>
+<header>
+  <div>
+    <h1>🤖 Meeting <span class="grad">Facilitator</span> Agent</h1>
+    <p class="sub">Live AI notes, agenda &amp; timers, decisions, tasks, and @Facilitator Q&amp;A — a Facilitator-style replica built for Karthi.</p>
+  </div>
+  <div><span class="badge" id="mode">checking mode…</span> <span class="badge" id="meetClock">⏱ 00:00</span></div>
+</header>
+
+<div class="nudge" id="nudge"></div>
+
+<div class="grid">
+  <div>
+    <section class="card">
+      <h2>📋 Agenda <span class="small" id="agendaMeta"></span></h2>
+      <div class="clock" id="topicClock">--:--</div>
+      <div class="bar"><i id="topicBar" style="width:0%"></i></div>
+      <div id="topics"></div>
+      <div class="row">
+        <input id="newTopic" placeholder="Add topic…" aria-label="New topic">
+        <input id="newMins" type="number" min="1" max="120" value="5" class="narrow" style="width:74px" aria-label="Minutes">
+        <button class="narrow" onclick="addTopicFromForm()">Add</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="startBtn" class="good" onclick="toggleTimer()">▶ Start meeting</button>
+        <button class="ghost" onclick="nextTopic()">⏭ Next topic</button>
+      </div>
+      <p class="small">Facilitator nudges at the midpoint and wrap-up of each topic. Try in chat: “@Facilitator add topic Budget 10 min”.</p>
+    </section>
+
+    <section class="card">
+      <h2>🎥 Send bot to Teams</h2>
+      <label>Teams meeting link</label>
+      <input id="botUrl" placeholder="https://teams.microsoft.com/l/meetup-join/...">
+      <label>Bot display name</label>
+      <input id="botName" value="Karthi's Notetaker">
+      <button style="margin-top:12px" onclick="sendBot()">Send notetaker</button>
+      <pre class="out" id="botOut" style="margin-top:12px">Demo mode simulates the bot until a Recall.ai API key is added.</pre>
+      <p class="small warn">Only record meetings where recording is allowed and everyone can see the bot. Company meetings need IT/manager approval first.</p>
+    </section>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2>📝 Live notes <span class="small">auto-updating · click any section to edit</span></h2>
+      <div class="notes-sec"><h3>Summary <span class="edited-tag" id="tag-summary">✏️ edited by you — auto-update paused</span></h3>
+        <div class="notes-body" id="notes-summary" contenteditable="true">Notes will appear here as the meeting talks…</div></div>
+      <div class="notes-sec"><h3>✅ Decisions <span class="edited-tag" id="tag-decisions">✏️ edited</span></h3>
+        <div class="notes-body" id="notes-decisions" contenteditable="true">None yet.</div></div>
+      <div class="notes-sec"><h3>📌 Action items <span class="edited-tag" id="tag-actions">✏️ edited</span></h3>
+        <div class="notes-body" id="notes-actions" contenteditable="true">None yet.</div></div>
+      <div class="notes-sec"><h3>❓ Open questions <span class="edited-tag" id="tag-questions">✏️ edited</span></h3>
+        <div class="notes-body" id="notes-questions" contenteditable="true">None yet.</div></div>
+      <button class="ghost" onclick="resumeAuto()">↻ Resume auto-notes</button>
+    </section>
+
+    <section class="card">
+      <h2>🎙 Live transcript</h2>
+      <div id="transcript"><p class="small" id="txEmpty">No transcript yet. Run the simulation or add a line manually — notes, decisions and tasks update live.</p></div>
+      <div class="row" style="margin-top:12px">
+        <button id="simBtn" onclick="toggleSim()">▶ Simulate live meeting</button>
+        <button class="ghost narrow" onclick="clearTranscript()">Clear</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="lineSpeaker" value="Karthi" class="narrow" style="width:110px" aria-label="Speaker">
+        <input id="lineText" placeholder="Say something… e.g. We decided to ship Monday." aria-label="Line">
+        <button class="narrow" onclick="addLineFromForm()">Add line</button>
+      </div>
+    </section>
+
+    <section class="card" id="recapCard" style="display:none">
+      <h2>🏁 End-of-meeting recap</h2>
+      <pre class="out" id="recapOut"></pre>
+      <div class="row">
+        <button onclick="downloadRecap()">⬇ Download .md</button>
+        <button class="ghost" onclick="copyRecap()">Copy</button>
+      </div>
+    </section>
+    <button class="warnb" style="width:100%" onclick="endMeeting()">🏁 End meeting &amp; generate recap</button>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2>💬 Meeting chat</h2>
+      <div class="chips">
+        <span class="chip" onclick="quickAsk('What did we decide?')">What did we decide?</span>
+        <span class="chip" onclick="quickAsk('What are the action items?')">Action items</span>
+        <span class="chip" onclick="quickAsk('Summarize so far')">Summarize so far</span>
+        <span class="chip" onclick="quickAsk('Open questions?')">Open questions</span>
+      </div>
+      <div id="chat"></div>
+      <div class="row">
+        <input id="chatInput" placeholder="Message… or @Facilitator ask / command" aria-label="Chat message">
+        <button class="narrow" onclick="sendChat()">Send</button>
+      </div>
+      <p class="small">Commands: “add topic X 5 min” · “start timer” · “pause” · “next topic” · “create task …” · or ask anything about the meeting.</p>
+    </section>
+  </div>
+</div>
+
+<footer>Original build by Karthi — feature-equivalent to a meeting facilitator, not a Microsoft product and not affiliated with Microsoft. Demo mode: simulated bot &amp; transcript until live keys are connected.</footer>
+</main>
 <script>
-fetch('/api/health').then(r=>r.json()).then(d=>mode.textContent=d.mode==='live'?'LIVE bot mode':'DEMO mode');
-async function post(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
-async function sendBot(){botOut.textContent=JSON.stringify(await post('/api/bots',{meetingUrl:url.value,botName:name.value}),null,2)}
-async function makeNotes(){const d=await post('/api/notes',{transcript:tx.value,title:'Meeting notes'});notesOut.textContent=d.markdown||JSON.stringify(d,null,2)}
-</script></main></body></html>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (sec) => { sec = Math.max(0, Math.round(sec)); return String(Math.floor(sec/60)).padStart(2,'0') + ':' + String(sec%60).padStart(2,'0'); };
+
+/* ---------------- State ---------------- */
+let topics = [
+  { title: 'Welcome & goals', minutes: 2, done: false },
+  { title: 'Release plan', minutes: 5, done: false },
+  { title: 'Risks & blockers', minutes: 3, done: false },
+  { title: 'Decisions & next steps', minutes: 2, done: false },
+];
+let current = 0;                 // index of active topic
+let remaining = topics[0].minutes * 60;
+let running = false, tickTimer = null, elapsed = 0;
+let nudgedMid = false, nudgedWrap = false, nudgedOver = false;
+let lines = [];                  // {speaker, text, at}
+let manualTasks = [];            // tasks created via chat
+const edited = { summary:false, decisions:false, actions:false, questions:false };
+let recapMd = '';
+
+/* ---------------- Agenda & timers ---------------- */
+function renderTopics() {
+  $('topics').innerHTML = topics.map((t, i) => `
+    <div class="topic ${i===current && !t.done ? 'current':''} ${t.done?'done':''}">
+      <input type="checkbox" ${t.done?'checked':''} onchange="toggleDone(${i},this.checked)" style="width:auto" aria-label="Done">
+      <span class="t-title">${esc(t.title)}</span>
+      <span class="t-time ${i===current && remaining<=60 && remaining>0 ? 'low':''} ${i===current && remaining<=0 ? 'over':''}">${i===current && !t.done ? fmt(remaining) : t.minutes + ' min'}</span>
+      <button class="ghost" style="padding:4px 9px" onclick="removeTopic(${i})" aria-label="Remove">✕</button>
+    </div>`).join('');
+  const total = topics.reduce((a,t)=>a+t.minutes,0);
+  $('agendaMeta').textContent = topics.length + ' topics · ' + total + ' min';
+  const cur = topics[current];
+  $('topicClock').textContent = cur && !cur.done ? fmt(remaining) : '--:--';
+  $('topicBar').style.width = cur ? Math.min(100, Math.max(0, (1 - remaining/(cur.minutes*60))*100)) + '%' : '0%';
+}
+function addTopic(title, minutes) {
+  title = String(title||'').trim(); minutes = Math.max(1, Math.min(120, parseInt(minutes)||5));
+  if (!title) return false;
+  topics.push({ title, minutes, done:false });
+  if (current >= topics.length-1 && topics[current].done) { current = topics.length-1; remaining = minutes*60; resetNudges(); }
+  renderTopics(); return true;
+}
+function addTopicFromForm(){ if (addTopic($('newTopic').value, $('newMins').value)) { $('newTopic').value=''; sysMsg('Topic added to agenda.'); } }
+function removeTopic(i){ topics.splice(i,1); if (current>i) current--; if (current>=topics.length) current=Math.max(0,topics.length-1); renderTopics(); }
+function toggleDone(i, done){ topics[i].done = done; if (done && i===current) advance(); renderTopics(); }
+function resetNudges(){ nudgedMid = nudgedWrap = nudgedOver = false; }
+function advance(){
+  const nxt = topics.findIndex((t,i)=> i>current && !t.done);
+  if (nxt === -1) { facMsg('That was the last agenda topic. Wrap up with decisions and owners, then end the meeting for your recap. 🏁'); return; }
+  current = nxt; remaining = topics[current].minutes*60; resetNudges();
+  facMsg('Moving to: **' + topics[current].title + '** (' + topics[current].minutes + ' min).');
+}
+function nextTopic(){ if (topics[current]) topics[current].done = true; advance(); renderTopics(); }
+function toggleTimer(){
+  running = !running;
+  $('startBtn').textContent = running ? '⏸ Pause' : '▶ Start meeting';
+  if (running && !tickTimer) tickTimer = setInterval(tick, 1000);
+  if (running) sysMsg('Meeting timer running — topic: ' + (topics[current]?.title || 'none'));
+}
+function tick(){
+  if (!running) return;
+  elapsed++; $('meetClock').textContent = '⏱ ' + fmt(elapsed);
+  const cur = topics[current]; if (!cur || cur.done) return;
+  remaining--;
+  const total = cur.minutes*60;
+  if (!nudgedMid && remaining <= total/2 && remaining > 0) { nudgedMid = true; nudge('⏰ Halfway through “' + cur.title + '” — ' + fmt(remaining) + ' left.'); }
+  const wrapAt = Math.min(60, Math.max(15, total*0.2));
+  if (!nudgedWrap && remaining <= wrapAt && remaining > 0) { nudgedWrap = true; nudge('🏁 Wrap-up: ' + fmt(remaining) + ' left on “' + cur.title + '”. Capture the decision and owner.'); }
+  if (!nudgedOver && remaining <= 0) { nudgedOver = true; nudge('⚠️ Time is up on “' + cur.title + '”. Move on or extend the topic.'); facMsg('Time check: “' + cur.title + '” is over its ' + cur.minutes + ' min. Say “next topic” when ready.'); }
+  renderTopics();
+}
+function nudge(text){ const n=$('nudge'); n.textContent=text; n.classList.add('show'); setTimeout(()=>n.classList.remove('show'), 9000); }
+
+/* ---------------- Live transcript & notes ---------------- */
+const DECISION_RE = /\b(decided|decision|agreed|we(?:'ll| will) go with|approved|final call|let'?s go with|confirmed that)\b/i;
+const ACTION_RE = /\b(i(?:'ll| will)|action item|to-?do|please|follow up|assigned to|owner:)\b/i;
+const DUE_RE = /\b(by|before|due)\s+((?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|next week|eod|end of (?:day|week)|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/i;
+
+function localNotes(){
+  const decisions=[], actions=[...manualTasks], questions=[], summary=[];
+  for (const l of lines) {
+    for (const raw of (l.text.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[l.text])) {
+      const s = raw.trim(); if (s.length<=12) continue;
+      if (s.endsWith('?')) questions.push({speaker:l.speaker,text:s});
+      else if (DECISION_RE.test(s)) decisions.push({speaker:l.speaker,text:s});
+      else if (ACTION_RE.test(s)) { const d=s.match(DUE_RE); actions.push({owner:l.speaker,text:s,due:d?d[2]:null}); }
+      if (!s.endsWith('?') && s.length>40 && summary.length<3) summary.push(s);
+    }
+  }
+  return { summary, decisions, actions, questions };
+}
+function setNotesSection(key, text){
+  if (edited[key]) return;
+  $('notes-'+key).textContent = text;
+}
+function refreshNotes(){
+  const n = localNotes();
+  setNotesSection('summary', n.summary.length ? n.summary.map(s=>'• '+s).join('\n') : 'Notes will appear here as the meeting talks…');
+  setNotesSection('decisions', n.decisions.length ? n.decisions.map(d=>'✅ '+d.text+' ('+d.speaker+')').join('\n') : 'None yet.');
+  setNotesSection('actions', n.actions.length ? n.actions.map(a=>'☐ '+a.owner+' — '+a.text+(a.due?' (due: '+a.due+')':'')).join('\n') : 'None yet.');
+  setNotesSection('questions', n.questions.length ? n.questions.map(q=>'❓ '+q.text+' ('+q.speaker+')').join('\n') : 'None yet.');
+}
+['summary','decisions','actions','questions'].forEach(k=>{
+  $('notes-'+k).addEventListener('input', ()=>{ edited[k]=true; $('tag-'+k).style.display='inline'; });
+});
+function resumeAuto(){ Object.keys(edited).forEach(k=>{ edited[k]=false; $('tag-'+k).style.display='none'; }); refreshNotes(); sysMsg('Auto-notes resumed.'); }
+
+function addLine(speaker, text){
+  speaker = String(speaker||'Unknown').trim() || 'Unknown';
+  text = String(text||'').trim(); if (!text) return;
+  const empty = $('txEmpty'); if (empty) empty.remove();
+  lines.push({ speaker, text, at: elapsed });
+  const div = document.createElement('div'); div.className='line';
+  div.innerHTML = '<span class="ts">'+fmt(elapsed)+'</span><b>'+esc(speaker)+':</b> '+esc(text);
+  $('transcript').appendChild(div); $('transcript').scrollTop = 1e9;
+  if (DECISION_RE.test(text)) sysMsg('✅ Decision captured in live notes.');
+  else if (ACTION_RE.test(text)) sysMsg('📌 Action item captured in live notes.');
+  else if (text.endsWith('?')) sysMsg('❓ Open question captured.');
+  refreshNotes();
+}
+function addLineFromForm(){ addLine($('lineSpeaker').value, $('lineText').value); $('lineText').value=''; }
+function clearTranscript(){ lines=[]; manualTasks=[]; $('transcript').innerHTML='<p class="small" id="txEmpty">Transcript cleared.</p>'; refreshNotes(); }
+
+/* Simulation playback */
+const SAMPLE = [
+  ['Karthi','Thanks everyone, today we need to finalize the release plan for the patient portal update.'],
+  ['Priya','We decided to go with the phased rollout starting next Monday.'],
+  ['Karthi','I will update the deployment checklist by Friday.'],
+  ['Marcus','Please review the API changes before Thursday.'],
+  ['Priya','What about the load testing results from last week?'],
+  ['Marcus','Load testing showed the API handles peak traffic fine, no errors at double volume.'],
+  ['Karthi','We agreed that the rollback plan is approved.'],
+  ['Priya','I will schedule the stakeholder demo by tomorrow.'],
+  ['Marcus','What about the database migration window on Sunday?'],
+  ['Karthi','Final call: we will go with Sunday 2am for the migration, low traffic window.'],
+];
+let simTimer=null, simIdx=0;
+function toggleSim(){
+  if (simTimer){ clearInterval(simTimer); simTimer=null; $('simBtn').textContent='▶ Simulate live meeting'; return; }
+  if (simIdx>=SAMPLE.length) simIdx=0;
+  if (!running) toggleTimer();
+  $('simBtn').textContent='⏸ Pause simulation';
+  sysMsg('Simulated live meeting started — watch notes, decisions and tasks update.');
+  simTimer=setInterval(()=>{
+    if (simIdx>=SAMPLE.length){ toggleSim(); facMsg('Simulation finished. Ask me “@Facilitator what did we decide?” or end the meeting for the recap.'); return; }
+    const [s,t]=SAMPLE[simIdx++]; addLine(s,t);
+  }, 2200);
+}
+</script>
+<script>
+/* ---------------- Meeting chat + @Facilitator ---------------- */
+function chatMsg(cls, who, text, cites){
+  const div=document.createElement('div'); div.className='msg '+cls;
+  div.innerHTML=(who?'<span class="who">'+esc(who)+'</span>':'')+esc(text).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+    +(cites&&cites.length?'<div class="cites">Sources: '+cites.map(c=>'line '+c.line+' · '+esc(c.speaker)).join(' · ')+'</div>':'');
+  $('chat').appendChild(div); $('chat').scrollTop=1e9;
+}
+const facMsg=(t,c)=>chatMsg('fac','🤖 Facilitator',t,c);
+const sysMsg=(t)=>chatMsg('sys','',t);
+const transcriptText=()=>lines.map(l=>l.speaker+': '+l.text).join('\n');
+
+async function askFacilitator(question){
+  try{
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({question,transcript:transcriptText()})});
+    if(!r.ok) throw new Error('ask failed');
+    const d=await r.json(); facMsg(d.answer,d.citations);
+  }catch(e){ /* offline fallback mirrors src/ask.js intents */
+    const n=localNotes(), q=question.toLowerCase();
+    if(!lines.length) facMsg("I don't have any transcript yet — run the simulation or add lines, then ask again.");
+    else if(/decid|agree/.test(q)) facMsg(n.decisions.length?'Decisions so far:\n'+n.decisions.map(d=>'- '+d.text+' ('+d.speaker+')').join('\n'):'No decisions captured yet.');
+    else if(/action|task|todo/.test(q)) facMsg(n.actions.length?'Action items:\n'+n.actions.map(a=>'- '+a.owner+' — '+a.text+(a.due?' (due: '+a.due+')':'')).join('\n'):'No action items yet.');
+    else if(/summar|recap/.test(q)) facMsg('Summary so far:\n'+(n.summary.map(s=>'- '+s).join('\n')||'Not enough discussion yet.'));
+    else if(/question/.test(q)) facMsg(n.questions.length?'Open questions:\n'+n.questions.map(x=>'- '+x.text+' ('+x.speaker+')').join('\n'):'No open questions.');
+    else facMsg('I answer from the meeting transcript — try “what did we decide?”, “action items”, or “summarize so far”.');
+  }
+}
+function handleCommand(raw){
+  const cmd=raw.replace(/@facilitator\b/i,'').trim();
+  let m;
+  if((m=cmd.match(/^add topic\s+(.+?)(?:\s+(\d+)\s*(?:min|mins|minutes)?)?$/i))){
+    if(addTopic(m[1],m[2]||5)){ facMsg('Added “'+m[1].trim()+'” to the agenda ('+(m[2]||5)+' min).'); return true; }
+  }
+  if(/^(start|resume)( the)?( meeting| timer)?$/i.test(cmd)){ if(!running)toggleTimer(); facMsg('Timer running — topic: '+(topics[current]?.title||'none')+', '+fmt(remaining)+' left.'); return true; }
+  if(/^pause( the)?( meeting| timer)?$/i.test(cmd)){ if(running)toggleTimer(); facMsg('Timer paused at '+fmt(remaining)+' on “'+(topics[current]?.title||'')+'”.'); return true; }
+  if(/^next( topic)?$/i.test(cmd)){ nextTopic(); return true; }
+  if((m=cmd.match(/^(?:create|add) task[:\s]+(.+)$/i))){
+    manualTasks.push({owner:'Karthi',text:m[1].trim(),due:null}); refreshNotes();
+    facMsg('📌 Task created: '+m[1].trim()); return true;
+  }
+  if(/^help$/i.test(cmd)){ facMsg('I can: answer questions from the meeting (“what did we decide?”), add topics (“add topic Budget 10 min”), run timers (“start timer”, “pause”, “next topic”), and create tasks (“create task send recap”).'); return true; }
+  return false;
+}
+function sendChat(){
+  const v=$('chatInput').value.trim(); if(!v) return; $('chatInput').value='';
+  chatMsg('me','Karthi',v);
+  const addressed=/@facilitator\b/i.test(v);
+  if(handleCommand(v)) return;
+  if(addressed || v.endsWith('?')) askFacilitator(v);
+}
+function quickAsk(q){ chatMsg('me','Karthi','@Facilitator '+q); askFacilitator(q); }
+$('chatInput').addEventListener('keydown',e=>{ if(e.key==='Enter') sendChat(); });
+$('lineText').addEventListener('keydown',e=>{ if(e.key==='Enter') addLineFromForm(); });
+$('newTopic').addEventListener('keydown',e=>{ if(e.key==='Enter') addTopicFromForm(); });
+
+/* ---------------- Send bot ---------------- */
+async function sendBot(){
+  $('botOut').textContent='Sending bot…';
+  try{
+    const r=await fetch('/api/bots',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({meetingUrl:$('botUrl').value.trim(),botName:$('botName').value.trim()})});
+    $('botOut').textContent=JSON.stringify(await r.json(),null,2);
+  }catch(e){ $('botOut').textContent='Could not reach /api/bots — open this page from the local server or Vercel deployment.'; }
+}
+
+/* ---------------- End-of-meeting recap ---------------- */
+function buildRecap(){
+  const n=localNotes();
+  const sec=(key,fallback)=> edited[key] ? $('notes-'+key).textContent.trim() : fallback;
+  const L=['# Meeting recap — '+new Date().toLocaleString(),'',
+    '**Duration:** '+fmt(elapsed)+'  ·  **Speakers:** '+([...new Set(lines.map(l=>l.speaker))].join(', ')||'—'),'',
+    '## Agenda',...topics.map(t=>'- ['+(t.done?'x':' ')+'] '+t.title+' ('+t.minutes+' min)'),'',
+    '## Summary',sec('summary',n.summary.map(s=>'- '+s).join('\n')||'- (none)'),'',
+    '## Decisions',sec('decisions',n.decisions.map(d=>'- '+d.text+' ('+d.speaker+')').join('\n')||'- None recorded'),'',
+    '## Action items',sec('actions',n.actions.map(a=>'- [ ] **'+a.owner+'** — '+a.text+(a.due?' (due: '+a.due+')':'')).join('\n')||'- None recorded'),'',
+    '## Open questions',sec('questions',n.questions.map(q=>'- '+q.text+' ('+q.speaker+')').join('\n')||'- None'),'',
+    '## Transcript',...(lines.length?lines.map(l=>'- ['+fmt(l.at)+'] **'+l.speaker+':** '+l.text):['- (empty)']),'',
+    '_Generated by Karthi\'s Meeting Facilitator Agent (demo mode)._'];
+  return L.join('\n');
+}
+function endMeeting(){
+  if(running) toggleTimer();
+  if(simTimer) toggleSim();
+  recapMd=buildRecap();
+  $('recapOut').textContent=recapMd;
+  $('recapCard').style.display='block';
+  $('recapCard').scrollIntoView({behavior:'smooth'});
+  facMsg('Meeting ended. Your recap is ready below — download or copy it. 🏁');
+}
+function downloadRecap(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([recapMd||buildRecap()],{type:'text/markdown'}));
+  a.download='meeting-recap.md'; a.click(); URL.revokeObjectURL(a.href);
+}
+async function copyRecap(){ try{ await navigator.clipboard.writeText(recapMd||buildRecap()); sysMsg('Recap copied.'); }catch(e){ sysMsg('Copy failed — select the recap text manually.'); } }
+
+/* ---------------- Init ---------------- */
+renderTopics(); refreshNotes();
+facMsg('Hi Karthi 👋 I\'m your meeting facilitator. Start the meeting timer, run the simulation, or @mention me: “@Facilitator what did we decide?”');
+fetch('/api/health').then(r=>r.json()).then(d=>{
+  $('mode').textContent=d.mode==='live'?'● LIVE bot mode':'◐ DEMO mode';
+  if(d.mode==='live') $('mode').classList.add('live');
+}).catch(()=>{ $('mode').textContent='◐ DEMO mode (static)'; });
+</script>
+</body></html>

@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { generateNotes } = require('./notes');
+const { answerQuestion } = require('./ask');
 const recall = require('./recall');
 
 const PORT = process.env.PORT || 3000;
@@ -47,6 +48,11 @@ const server = http.createServer(async (req, res) => {
       const { transcript, title } = await readBody(req);
       if (!transcript) return sendJson(res, 400, { error: 'transcript is required' });
       return sendJson(res, 200, generateNotes(transcript, title || 'Meeting notes'));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/ask') {
+      const { question, transcript } = await readBody(req);
+      if (!question) return sendJson(res, 400, { error: 'question is required' });
+      return sendJson(res, 200, answerQuestion(question, transcript || ''));
     }
     if (req.method === 'POST' && url.pathname === '/api/webhooks/recall') {
       const event = await readBody(req);

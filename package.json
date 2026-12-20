@@ -1,1 +1,15 @@
-{"description":"Karthi's Microsoft Teams meeting notetaker agent prototype","engines":{"node":">=18"},"name":"teams-notetaker-agent","private":true,"scripts":{"demo":"node src/demo.js","start":"node src/server.js","test":"node --test"},"type":"commonjs","version":"0.1.0"}
+{
+  "description": "Karthi's Facilitator-style meeting agent: live notes, agenda timers, decisions, tasks, @Facilitator Q&A for Microsoft Teams",
+  "engines": {
+    "node": ">=18"
+  },
+  "name": "teams-notetaker-agent",
+  "private": true,
+  "scripts": {
+    "demo": "node src/demo.js",
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "type": "commonjs",
+  "version": "0.2.0"
+}
