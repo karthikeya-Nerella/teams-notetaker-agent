@@ -2,61 +2,155 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Meeting Facilitator Agent — live notes, agenda &amp; timers</title>
 <style>
-:root{--bg:#0a0e1a;--panel:#131a2e;--panel2:#0e1425;--line:#26325c;--text:#e9edfb;--muted:#9aa7cc;--accent:#6d6df2;--accent2:#38bdf8;--good:#34d399;--warn:#fbbf24;--bad:#f87171}
-*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(1100px 500px at 80% -10%,#1d2a5e 0,var(--bg) 55%);color:var(--text);margin:0;padding:18px}
+:root{
+  --bg:#1b1b1b; --bg2:#201f1e; --surface:#242424; --surface2:#2c2c2c; --surface3:#333333;
+  --line:#3d3d3d; --line-soft:#2f2f2f;
+  --text:#f5f5f5; --text2:#d6d6d6; --muted:#b8b8b8;
+  --brand:#5b5bd6; --brand-hover:#4f52b2; --brand-pressed:#444791; --brand-light:#a6a7f5; --brand-soft:rgba(91,91,214,.18);
+  --good:#54b054; --warn:#f7b731; --bad:#f1707b;
+  --shadow:0 1.6px 3.6px rgba(0,0,0,.28),0 0.3px 0.9px rgba(0,0,0,.22);
+  --shadow-lg:0 6.4px 14.4px rgba(0,0,0,.32),0 1.2px 3.6px rgba(0,0,0,.24);
+  --radius:8px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:"Segoe UI",system-ui,-apple-system,"Segoe UI Variable Text",Roboto,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:20px 22px 28px;font-size:14px;-webkit-font-smoothing:antialiased}
 main{max-width:1440px;margin:auto}
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
-h1{font-size:26px;margin:0}h1 .grad{background:linear-gradient(90deg,var(--accent2),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--muted);margin:4px 0 0;font-size:14px}
-.badge{display:inline-block;padding:4px 11px;border-radius:999px;background:#1c2750;border:1px solid var(--line);font-size:12.5px}
-.badge.live{border-color:var(--good);color:var(--good)}
-.grid{display:grid;grid-template-columns:320px 1fr 360px;gap:14px;align-items:start}
-@media(max-width:1080px){.grid{grid-template-columns:1fr 1fr}}
-@media(max-width:720px){.grid{grid-template-columns:1fr}body{padding:12px}}
-.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.card h2{font-size:16px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
-label{display:block;margin:10px 0 5px;color:var(--muted);font-size:13px}
-input,textarea,select{width:100%;background:#0a0f20;color:#fff;border:1px solid #33427a;border-radius:10px;padding:10px;font:inherit;font-size:14px}
-button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:14px}
-button.ghost{background:#1c2750;border:1px solid var(--line)}button.good{background:#0f766e}button.warnb{background:#92400e}
-button:disabled{opacity:.45;cursor:not-allowed}
-.row{display:flex;gap:8px}.row>*{flex:1}.row .narrow{flex:0 0 auto}
-.small{font-size:12.5px;color:var(--muted)}.warn{color:var(--warn)}
-.topic{display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#0d1330}
-.topic.current{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+::selection{background:var(--brand);color:#fff}
+:focus-visible{outline:2px solid var(--brand-light);outline-offset:2px;border-radius:4px}
+
+/* ---------- Top bar (Teams-like) ---------- */
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 18px;margin-bottom:14px}
+.brand{display:flex;gap:14px;align-items:center;min-width:260px}
+.logo{width:44px;height:44px;flex:0 0 auto;border-radius:10px;background:var(--brand);display:grid;place-items:center;box-shadow:var(--shadow)}
+.logo svg{width:26px;height:26px}
+h1{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0;line-height:1.25}
+.sub{color:var(--muted);margin:2px 0 0;font-size:13px;line-height:1.45;max-width:640px}
+.head-right{display:flex;flex-direction:column;align-items:flex-end;gap:9px}
+.badges{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.badge{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:12.5px;color:var(--text2);font-variant-numeric:tabular-nums}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.badge.live{color:#b7e4b7;border-color:#2f5d2f}.badge.live .dot{background:var(--good);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(84,176,84,.5)}70%{box-shadow:0 0 0 7px rgba(84,176,84,0)}100%{box-shadow:0 0 0 0 rgba(84,176,84,0)}}
+.participants{display:flex;align-items:center;gap:9px}
+.participants .p-label{font-size:12px;color:var(--muted)}
+.avatar-stack{display:flex}
+.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;border:2px solid var(--surface);margin-left:-7px;position:relative;flex:0 0 auto}
+.avatar:first-child{margin-left:0}
+.avatar .presence{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--good);border:2px solid var(--surface)}
+.av-0{background:#5b5bd6}.av-1{background:#0f7b6c}.av-2{background:#b25f09}.av-3{background:#8764b8}.av-4{background:#0078d4}.av-5{background:#c239b3}
+
+/* ---------- Layout & cards ---------- */
+.grid{display:grid;grid-template-columns:330px minmax(0,1fr) 370px;gap:14px;align-items:start}
+@media(max-width:1150px){.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.grid{grid-template-columns:1fr}body{padding:12px}.head-right{align-items:flex-start}.badges{justify-content:flex-start}}
+.card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{font-size:15px;font-weight:600;margin:0 0 12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.card h2 .h-sub{font-size:12px;font-weight:400;color:var(--muted);text-align:right}
+label{display:block;margin:12px 0 5px;color:var(--text2);font-size:13px;font-weight:600}
+input,textarea,select{width:100%;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-bottom:2px solid #6b6b6b;border-radius:4px;padding:8px 10px;font:inherit;font-size:14px;transition:border-color .15s}
+input:hover,textarea:hover{border-color:#555}
+input:focus,textarea:focus{outline:none;border-color:var(--brand-light);border-bottom-color:var(--brand-light)}
+input::placeholder{color:#8a8a8a}
+button{background:var(--brand);color:#fff;border:1px solid transparent;border-radius:4px;padding:8px 16px;font-weight:600;cursor:pointer;font-size:14px;font-family:inherit;transition:background .15s,transform .08s,box-shadow .15s}
+button:hover{background:var(--brand-hover)}button:active{background:var(--brand-pressed);transform:translateY(1px)}
+button.ghost{background:var(--surface2);border-color:var(--line);color:var(--text)}button.ghost:hover{background:var(--surface3)}
+button.good{background:#107c41}button.good:hover{background:#0e6b38}
+button.warnb{background:#8a5a00}button.warnb:hover{background:#754d00}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}.row .narrow{flex:0 0 auto}
+.small{font-size:12.5px;color:var(--muted);line-height:1.5}.warn{color:#f2c94c}
+
+/* ---------- Agenda & timer ring ---------- */
+.timer-wrap{display:flex;align-items:center;gap:16px;margin:2px 0 12px}
+.ring{position:relative;width:104px;height:104px;flex:0 0 auto}
+.ring svg{transform:rotate(-90deg)}
+.ring .track{fill:none;stroke:var(--surface3);stroke-width:8}
+.ring .prog{fill:none;stroke:var(--brand-light);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .6s ease,stroke .3s}
+.ring.low .prog{stroke:var(--warn)}.ring.over .prog{stroke:var(--bad)}
+.clock{position:absolute;inset:0;display:grid;place-items:center;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.timer-meta{min-width:0}
+.timer-meta .now{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.timer-meta .topic-name{font-size:16px;font-weight:600;margin:3px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{display:none}
+.topic{display:flex;gap:9px;align-items:center;padding:9px 11px;border:1px solid var(--line-soft);border-radius:6px;margin-bottom:7px;background:var(--surface2);transition:border-color .2s,background .2s,opacity .2s;animation:fadeUp .3s ease both}
+.topic:hover{border-color:var(--line)}
+.topic.current{border-color:var(--brand);background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}
 .topic.done{opacity:.55}.topic.done .t-title{text-decoration:line-through}
-.t-title{flex:1;font-size:14px}.t-time{font-variant-numeric:tabular-nums;font-weight:700}
-.t-time.low{color:var(--warn)}.t-time.over{color:var(--bad)}
-.bar{height:8px;background:#0a0f20;border-radius:99px;overflow:hidden;margin:8px 0}
-.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .5s}
-.clock{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center;margin:4px 0}
-.nudge{display:none;background:#3a2b07;border:1px solid var(--warn);color:#fde68a;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
-.nudge.show{display:block}
-.notes-sec{margin-bottom:12px}.notes-sec h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent2);margin:0 0 6px}
-.notes-body{background:#0a0f20;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;font-size:14px;line-height:1.5;white-space:pre-wrap}
-.notes-body:focus{outline:2px solid var(--accent)}
-.edited-tag{font-size:11px;color:var(--warn);display:none}
-#transcript{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:8px}
-.line{font-size:14px;line-height:1.45}.line b{color:var(--accent2)}
-.line .ts{color:var(--muted);font-size:11.5px;margin-right:6px;font-variant-numeric:tabular-nums}
-#chat{max-height:430px;overflow:auto;display:flex;flex-direction:column;gap:9px;margin-bottom:10px}
-.msg{max-width:92%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap}
-.msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
-.msg.fac{align-self:flex-start;background:#1c2750;border:1px solid var(--line);border-bottom-left-radius:4px}
-.msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:12.5px;text-align:center;padding:2px}
-.msg .who{display:block;font-size:11px;opacity:.75;margin-bottom:3px;font-weight:700}
-.cites{font-size:12px;color:var(--muted);margin-top:6px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.chip{background:#1c2750;border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer;color:var(--text)}
-pre.out{white-space:pre-wrap;background:#0a0f20;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;max-height:420px;font-size:13.5px}
-footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
+.topic input[type=checkbox]{width:17px;height:17px;accent-color:var(--brand);cursor:pointer;flex:0 0 auto}
+.t-title{flex:1;font-size:14px;min-width:0}
+.t-time{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;color:var(--text2);background:var(--bg2);border:1px solid var(--line-soft);padding:2px 8px;border-radius:999px}
+.topic.current .t-time{color:#fff;background:var(--brand);border-color:var(--brand)}
+.t-time.low{color:#1b1b1b!important;background:var(--warn)!important;border-color:var(--warn)!important}
+.t-time.over{color:#fff!important;background:#c42b1c!important;border-color:#c42b1c!important}
+.topic .x{padding:2px 8px;font-size:12px}
+.nudge{display:none;background:#3b2f0b;border:1px solid #8a6d1a;color:#ffe9a8;border-radius:6px;padding:11px 14px;margin-bottom:14px;font-size:14px;box-shadow:var(--shadow)}
+.nudge.show{display:block;animation:fadeUp .3s ease both}
+
+/* ---------- Live notes ---------- */
+.notes-sec{margin-bottom:14px}
+.notes-sec h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--brand-light);margin:0 0 6px;display:flex;align-items:center;gap:7px}
+.notes-body{background:var(--bg2);border:1px solid var(--line-soft);border-radius:6px;padding:11px 13px;min-height:46px;font-size:14px;line-height:1.55;white-space:pre-wrap;color:var(--text);transition:border-color .15s}
+.notes-body:hover{border-color:var(--line)}
+.notes-body:focus{outline:none;border-color:var(--brand-light);box-shadow:0 0 0 1px var(--brand-light)}
+.edited-tag{font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;color:#f2c94c;display:none}
+
+/* ---------- Transcript ---------- */
+#transcript{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:4px;padding-right:4px}
+.line{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:6px;font-size:14px;line-height:1.5;animation:fadeUp .3s ease both}
+.line:hover{background:var(--surface2)}
+.line .avatar{width:28px;height:28px;font-size:10.5px;margin:0;border:none}
+.line .body{min-width:0}
+.line b{color:var(--text);font-weight:600}
+.line .ts{color:var(--muted);font-size:11.5px;margin-left:7px;font-variant-numeric:tabular-nums}
+.line .txt{color:var(--text2);display:block}
+.empty{text-align:center;padding:26px 16px;color:var(--muted)}
+.empty .e-icon{width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:var(--surface2);border:1px solid var(--line-soft);display:grid;place-items:center}
+.empty .e-title{color:var(--text2);font-weight:600;font-size:14px;margin-bottom:4px}
+.skel{height:9px;border-radius:99px;background:var(--surface3);margin:14px auto 0;animation:shimmer 1.6s ease-in-out infinite}
+@keyframes shimmer{0%,100%{opacity:.35}50%{opacity:.8}}
+
+/* ---------- Chat ---------- */
+#chat{max-height:460px;overflow:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:12px;padding-right:4px}
+.msg-row{display:flex;gap:8px;align-items:flex-end;animation:fadeUp .3s ease both}
+.msg-row.me{flex-direction:row-reverse}
+.msg-row .avatar{width:26px;height:26px;font-size:10px;margin:0;border:none}
+.msg{max-width:86%;padding:9px 13px;border-radius:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.msg.me{background:var(--brand);color:#fff;border-bottom-right-radius:3px}
+.msg.fac{background:var(--surface2);border:1px solid var(--line-soft);color:var(--text);border-bottom-left-radius:3px}
+.msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:12.5px;text-align:center;padding:1px 8px}
+.msg .who{display:block;font-size:11.5px;opacity:.8;margin-bottom:3px;font-weight:600}
+.cites{font-size:12px;color:var(--muted);margin-top:7px;padding-top:6px;border-top:1px solid var(--line-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--text2);transition:background .15s,border-color .15s,color .15s}
+.chip:hover{background:var(--brand-soft);border-color:var(--brand);color:#fff}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+pre.out{white-space:pre-wrap;background:var(--bg2);border:1px solid var(--line-soft);border-radius:6px;padding:13px 14px;overflow:auto;max-height:420px;font-size:13px;line-height:1.55;color:var(--text2)}
+#transcript::-webkit-scrollbar,#chat::-webkit-scrollbar,pre.out::-webkit-scrollbar{width:8px}
+#transcript::-webkit-scrollbar-thumb,#chat::-webkit-scrollbar-thumb,pre.out::-webkit-scrollbar-thumb{background:#4a4a4a;border-radius:99px}
+footer{color:var(--muted);font-size:12.5px;text-align:center;margin:20px 0 4px;line-height:1.6}
 </style></head><body><main>
 <header>
-  <div>
-    <h1>🤖 Meeting <span class="grad">Facilitator</span> Agent</h1>
-    <p class="sub">Live AI notes, agenda &amp; timers, decisions, tasks, and @Facilitator Q&amp;A — a Facilitator-style replica built for Karthi.</p>
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" fill="#fff" opacity=".28"/><path d="M8 10.2c.9-1.5 2.4-2.4 4-2.4s3.1.9 4 2.4c-.9 1.5-2.4 2.4-4 2.4s-3.1-.9-4-2.4Z" fill="#fff"/><circle cx="12" cy="10.2" r="1.5" fill="#5b5bd6"/><path d="M7 16.2h10" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+    <div>
+      <h1>Meeting Facilitator Agent</h1>
+      <p class="sub">Live AI notes, agenda &amp; timers, decisions, tasks, and @Facilitator Q&amp;A — a Facilitator-style replica built for Karthi.</p>
+    </div>
   </div>
-  <div><span class="badge" id="mode">checking mode…</span> <span class="badge" id="meetClock">⏱ 00:00</span></div>
+  <div class="head-right">
+    <div class="badges"><span class="badge" id="mode"><span class="dot"></span>checking mode…</span> <span class="badge" id="meetClock">⏱ 00:00</span></div>
+    <div class="participants"><span class="p-label">In this meeting</span>
+      <span class="avatar-stack" id="avatarStack">
+        <span class="avatar av-0" title="Karthi (you)">KN<span class="presence"></span></span>
+        <span class="avatar av-1" title="Priya">PR<span class="presence"></span></span>
+        <span class="avatar av-2" title="Marcus">MA<span class="presence"></span></span>
+        <span class="avatar av-3" title="Facilitator (AI agent)">FA<span class="presence"></span></span>
+      </span>
+    </div>
+  </div>
 </header>
 
 <div class="nudge" id="nudge"></div>
@@ -64,8 +158,21 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
 <div class="grid">
   <div>
     <section class="card">
-      <h2>📋 Agenda <span class="small" id="agendaMeta"></span></h2>
-      <div class="clock" id="topicClock">--:--</div>
+      <h2>Agenda <span class="h-sub" id="agendaMeta"></span></h2>
+      <div class="timer-wrap">
+        <div class="ring" id="topicRing">
+          <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
+            <circle class="track" cx="52" cy="52" r="46"></circle>
+            <circle class="prog" id="ringProg" cx="52" cy="52" r="46" stroke-dasharray="289" stroke-dashoffset="289"></circle>
+          </svg>
+          <div class="clock" id="topicClock">--:--</div>
+        </div>
+        <div class="timer-meta">
+          <div class="now">Now discussing</div>
+          <div class="topic-name" id="currentTopicName">Welcome &amp; goals</div>
+          <div class="small" id="timerHint">Start the meeting to run the agenda timer.</div>
+        </div>
+      </div>
       <div class="bar"><i id="topicBar" style="width:0%"></i></div>
       <div id="topics"></div>
       <div class="row">
@@ -81,7 +188,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
     </section>
 
     <section class="card">
-      <h2>🎥 Send bot to Teams</h2>
+      <h2>Send bot to Teams</h2>
       <label>Teams meeting link</label>
       <input id="botUrl" placeholder="https://teams.microsoft.com/l/meetup-join/...">
       <label>Bot display name</label>
@@ -94,7 +201,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
 
   <div>
     <section class="card">
-      <h2>📝 Live notes <span class="small">auto-updating · click any section to edit</span></h2>
+      <h2>Live notes <span class="h-sub">auto-updating · click a section to edit</span></h2>
       <div class="notes-sec"><h3>Summary <span class="edited-tag" id="tag-summary">✏️ edited by you — auto-update paused</span></h3>
         <div class="notes-body" id="notes-summary" contenteditable="true">Notes will appear here as the meeting talks…</div></div>
       <div class="notes-sec"><h3>✅ Decisions <span class="edited-tag" id="tag-decisions">✏️ edited</span></h3>
@@ -107,8 +214,13 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
     </section>
 
     <section class="card">
-      <h2>🎙 Live transcript</h2>
-      <div id="transcript"><p class="small" id="txEmpty">No transcript yet. Run the simulation or add a line manually — notes, decisions and tasks update live.</p></div>
+      <h2>Live transcript</h2>
+      <div id="transcript"><div class="empty" id="txEmpty">
+        <div class="e-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a6a7f5" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+        <div class="e-title">No transcript yet</div>
+        <div class="small">Run the simulation or add a line manually —<br>notes, decisions and tasks update live.</div>
+        <div class="skel" style="width:62%"></div><div class="skel" style="width:44%"></div>
+      </div></div>
       <div class="row" style="margin-top:12px">
         <button id="simBtn" onclick="toggleSim()">▶ Simulate live meeting</button>
         <button class="ghost narrow" onclick="clearTranscript()">Clear</button>
@@ -121,7 +233,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
     </section>
 
     <section class="card" id="recapCard" style="display:none">
-      <h2>🏁 End-of-meeting recap</h2>
+      <h2>End-of-meeting recap</h2>
       <pre class="out" id="recapOut"></pre>
       <div class="row">
         <button onclick="downloadRecap()">⬇ Download .md</button>
@@ -133,7 +245,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
 
   <div>
     <section class="card">
-      <h2>💬 Meeting chat</h2>
+      <h2>Meeting chat</h2>
       <div class="chips">
         <span class="chip" onclick="quickAsk('What did we decide?')">What did we decide?</span>
         <span class="chip" onclick="quickAsk('What are the action items?')">Action items</span>
@@ -156,6 +268,10 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:18px 0 6px}
 'use strict';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AV_COLORS = 6;
+const initials = (name) => String(name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase() || '?';
+const avClass = (name) => 'av-' + ([...String(name||'')].reduce((a,c)=>a+c.charCodeAt(0),0) % AV_COLORS);
+const avatarHtml = (name) => '<span class="avatar '+avClass(name)+'" title="'+esc(name)+'">'+esc(initials(name))+'</span>';
 const fmt = (sec) => { sec = Math.max(0, Math.round(sec)); return String(Math.floor(sec/60)).padStart(2,'0') + ':' + String(sec%60).padStart(2,'0'); };
 
 /* ---------------- State ---------------- */
@@ -181,13 +297,24 @@ function renderTopics() {
       <input type="checkbox" ${t.done?'checked':''} onchange="toggleDone(${i},this.checked)" style="width:auto" aria-label="Done">
       <span class="t-title">${esc(t.title)}</span>
       <span class="t-time ${i===current && remaining<=60 && remaining>0 ? 'low':''} ${i===current && remaining<=0 ? 'over':''}">${i===current && !t.done ? fmt(remaining) : t.minutes + ' min'}</span>
-      <button class="ghost" style="padding:4px 9px" onclick="removeTopic(${i})" aria-label="Remove">✕</button>
+      <button class="ghost x" onclick="removeTopic(${i})" aria-label="Remove topic">✕</button>
     </div>`).join('');
   const total = topics.reduce((a,t)=>a+t.minutes,0);
   $('agendaMeta').textContent = topics.length + ' topics · ' + total + ' min';
   const cur = topics[current];
   $('topicClock').textContent = cur && !cur.done ? fmt(remaining) : '--:--';
   $('topicBar').style.width = cur ? Math.min(100, Math.max(0, (1 - remaining/(cur.minutes*60))*100)) + '%' : '0%';
+  const frac = cur && !cur.done ? Math.min(1, Math.max(0, remaining/(cur.minutes*60))) : 0;
+  const ring = $('topicRing'), prog = $('ringProg');
+  if (ring && prog) {
+    prog.style.strokeDashoffset = String(289 * (1 - frac));
+    ring.classList.toggle('low', !!cur && !cur.done && remaining <= 60 && remaining > 0);
+    ring.classList.toggle('over', !!cur && !cur.done && remaining <= 0);
+  }
+  const nameEl = $('currentTopicName');
+  if (nameEl) nameEl.textContent = cur && !cur.done ? cur.title : (topics.every(t=>t.done) && topics.length ? 'All topics complete' : 'No active topic');
+  const hintEl = $('timerHint');
+  if (hintEl) hintEl.textContent = running ? 'Timer running — nudges at midpoint & wrap-up.' : 'Start the meeting to run the agenda timer.';
 }
 function addTopic(title, minutes) {
   title = String(title||'').trim(); minutes = Math.max(1, Math.min(120, parseInt(minutes)||5));
@@ -267,7 +394,7 @@ function addLine(speaker, text){
   const empty = $('txEmpty'); if (empty) empty.remove();
   lines.push({ speaker, text, at: elapsed });
   const div = document.createElement('div'); div.className='line';
-  div.innerHTML = '<span class="ts">'+fmt(elapsed)+'</span><b>'+esc(speaker)+':</b> '+esc(text);
+  div.innerHTML = avatarHtml(speaker) + '<span class="body"><b>'+esc(speaker)+'</b><span class="ts">'+fmt(elapsed)+'</span><span class="txt">'+esc(text)+'</span></span>';
   $('transcript').appendChild(div); $('transcript').scrollTop = 1e9;
   if (DECISION_RE.test(text)) sysMsg('✅ Decision captured in live notes.');
   else if (ACTION_RE.test(text)) sysMsg('📌 Action item captured in live notes.');
@@ -275,7 +402,7 @@ function addLine(speaker, text){
   refreshNotes();
 }
 function addLineFromForm(){ addLine($('lineSpeaker').value, $('lineText').value); $('lineText').value=''; }
-function clearTranscript(){ lines=[]; manualTasks=[]; $('transcript').innerHTML='<p class="small" id="txEmpty">Transcript cleared.</p>'; refreshNotes(); }
+function clearTranscript(){ lines=[]; manualTasks=[]; $('transcript').innerHTML='<div class="empty" id="txEmpty"><div class="e-title">Transcript cleared</div><div class="small">New lines will appear here.</div></div>'; refreshNotes(); }
 
 /* Simulation playback */
 const SAMPLE = [
@@ -306,12 +433,18 @@ function toggleSim(){
 <script>
 /* ---------------- Meeting chat + @Facilitator ---------------- */
 function chatMsg(cls, who, text, cites){
-  const div=document.createElement('div'); div.className='msg '+cls;
-  div.innerHTML=(who?'<span class="who">'+esc(who)+'</span>':'')+esc(text).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+  const bubble=document.createElement('div'); bubble.className='msg '+cls;
+  bubble.innerHTML=(who?'<span class="who">'+esc(who)+'</span>':'')+esc(text).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
     +(cites&&cites.length?'<div class="cites">Sources: '+cites.map(c=>'line '+c.line+' · '+esc(c.speaker)).join(' · ')+'</div>':'');
-  $('chat').appendChild(div); $('chat').scrollTop=1e9;
+  if (cls==='sys'){ $('chat').appendChild(bubble); }
+  else {
+    const row=document.createElement('div'); row.className='msg-row '+cls;
+    row.innerHTML=avatarHtml(cls==='me'?'Karthi':'Facilitator');
+    row.appendChild(bubble); $('chat').appendChild(row);
+  }
+  $('chat').scrollTop=1e9;
 }
-const facMsg=(t,c)=>chatMsg('fac','🤖 Facilitator',t,c);
+const facMsg=(t,c)=>chatMsg('fac','Facilitator · AI agent',t,c);
 const sysMsg=(t)=>chatMsg('sys','',t);
 const transcriptText=()=>lines.map(l=>l.speaker+': '+l.text).join('\n');
 
@@ -404,8 +537,8 @@ async function copyRecap(){ try{ await navigator.clipboard.writeText(recapMd||bu
 renderTopics(); refreshNotes();
 facMsg('Hi Karthi 👋 I\'m your meeting facilitator. Start the meeting timer, run the simulation, or @mention me: “@Facilitator what did we decide?”');
 fetch('/api/health').then(r=>r.json()).then(d=>{
-  $('mode').textContent=d.mode==='live'?'● LIVE bot mode':'◐ DEMO mode';
+  $('mode').innerHTML='<span class="dot"></span>'+(d.mode==='live'?'LIVE bot mode':'DEMO mode');
   if(d.mode==='live') $('mode').classList.add('live');
-}).catch(()=>{ $('mode').textContent='◐ DEMO mode (static)'; });
+}).catch(()=>{ $('mode').innerHTML='<span class="dot"></span>DEMO mode (static)'; });
 </script>
 </body></html>

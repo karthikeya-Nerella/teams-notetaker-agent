@@ -1,0 +1,60 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.19",
+  "version": "0.2.0",
+  "id": "e65ab042-5b17-4534-803a-29152d14a140",
+  "developer": {
+    "name": "Karthikeya Nerella",
+    "websiteUrl": "https://github.com/karthikeya-Nerella/teams-notetaker-agent",
+    "privacyUrl": "https://github.com/karthikeya-Nerella/teams-notetaker-agent#rules-before-using-it-at-work",
+    "termsOfUseUrl": "https://github.com/karthikeya-Nerella/teams-notetaker-agent#readme"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "name": {
+    "short": "My Facilitator",
+    "full": "My Facilitator \u2014 AI Meeting Agent"
+  },
+  "description": {
+    "short": "Live AI notes, agenda timers and @Facilitator Q&A for Teams meetings.",
+    "full": "A personal Facilitator-style meeting agent: real-time notes with decisions, action items and open questions, agenda tracking with per-topic countdown timers and nudges, @Facilitator questions answered from the meeting, and an end-of-meeting recap. Not a Microsoft product."
+  },
+  "accentColor": "#5B5BD6",
+  "staticTabs": [
+    {
+      "entityId": "my-facilitator-home",
+      "name": "Facilitator",
+      "contentUrl": "https://teams-notetaker-agent-marvel-cf42.vercel.app/",
+      "websiteUrl": "https://teams-notetaker-agent-marvel-cf42.vercel.app/",
+      "scopes": [
+        "personal"
+      ]
+    }
+  ],
+  "configurableTabs": [
+    {
+      "configurationUrl": "https://teams-notetaker-agent-marvel-cf42.vercel.app/config.html",
+      "canUpdateConfiguration": true,
+      "scopes": [
+        "groupChat"
+      ],
+      "context": [
+        "meetingChatTab",
+        "meetingDetailsTab",
+        "meetingSidePanel"
+      ],
+      "meetingSurfaces": [
+        "sidePanel"
+      ]
+    }
+  ],
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "validDomains": [
+    "teams-notetaker-agent-marvel-cf42.vercel.app"
+  ]
+}
